@@ -1,3 +1,5 @@
+import { QueryRoutesDto } from './dto/query-routes.dto.js';
+import { RouteSortBy } from './dto/route-sort.enum.js';
 import {
   BadRequestException,
   ForbiddenException,
@@ -39,6 +41,81 @@ export class RoutesService {
       region: { id: dto.regionId },
     });
     return this.routesRepository.save(route);
+  }
+
+  async findCatalog(query: QueryRoutesDto) {
+    const {
+      search,
+      regionId,
+      difficulty,
+      durationFrom,
+      durationTo,
+      page,
+      limit,
+      sortBy,
+      sortOrder,
+    } = query;
+
+    if (durationFrom !== undefined && durationTo !== undefined && durationFrom > durationTo) {
+      throw new BadRequestException('Диапазон длительности задан неверно');
+    }
+
+    const qb = this.routesRepository
+      .createQueryBuilder('route')
+      .leftJoinAndSelect('route.region', 'region')
+      .leftJoinAndSelect('route.author', 'author')
+      .where('route.status = :status', { status: RouteStatus.PUBLISHED });
+
+    if (regionId !== undefined) {
+      qb.andWhere('region.id = :regionId', { regionId });
+    }
+    if (difficulty !== undefined) {
+      qb.andWhere('route.difficulty = :difficulty', { difficulty });
+    }
+    if (durationFrom !== undefined) {
+      qb.andWhere('route.durationHours >= :durationFrom', { durationFrom });
+    }
+    if (durationTo !== undefined) {
+      qb.andWhere('route.durationHours <= :durationTo', { durationTo });
+    }
+    if (search !== undefined && search.trim() !== '') {
+      qb.andWhere('(route.title ILIKE :search OR route.description ILIKE :search)', {
+        search: `%${search.trim()}%`,
+      });
+    }
+
+    const sortColumns: Record<RouteSortBy, string> = {
+      [RouteSortBy.CREATED_AT]: 'route.createdAt',
+      [RouteSortBy.DURATION]: 'route.durationHours',
+      [RouteSortBy.TITLE]: 'route.title',
+    };
+    qb.orderBy(sortColumns[sortBy], sortOrder);
+
+    const total = await qb.getCount();
+    const items = await qb.skip((page - 1) * limit).take(limit).getMany();
+
+    const data = await Promise.all(
+      items.map(async (route) => ({
+        id: route.id,
+        title: route.title,
+        description: route.description,
+        difficulty: route.difficulty,
+        durationHours: route.durationHours,
+        distanceKm: route.distanceKm,
+        coverImage: route.coverImage,
+        createdAt: route.createdAt,
+        region: { id: route.region.id, name: route.region.name },
+        author: { id: route.author.id, name: route.author.name },
+        pointsCount: await this.pointsRepository.count({
+          where: { route: { id: route.id } },
+        }),
+      })),
+    );
+
+    return {
+      data,
+      meta: { total, page, limit, pageCount: Math.ceil(total / limit) },
+    };
   }
 
   async findMy(userId: number): Promise<Route[]> {

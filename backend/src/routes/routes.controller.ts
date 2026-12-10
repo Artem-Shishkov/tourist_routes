@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   UseGuards,
+  Query
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
@@ -20,6 +21,7 @@ import { CreateRouteDto } from './dto/create-route.dto.js';
 import { UpdatePointDto } from './dto/update-point.dto.js';
 import { UpdateRouteDto } from './dto/update-route.dto.js';
 import { RoutesService } from './routes.service.js';
+import { QueryRoutesDto } from './dto/query-routes.dto.js';
 
 @Controller('routes')
 export class RoutesController {
@@ -44,6 +46,11 @@ export class RoutesController {
   @Get('my/:id')
   myOne(@CurrentUser() user: RequestUser, @Param('id', ParseIntPipe) id: number) {
     return this.routesService.findMyOne(id, user.id);
+  }
+
+  @Get()
+  findCatalog(@Query() query: QueryRoutesDto) {
+    return this.routesService.findCatalog(query);
   }
 
   @Get(':id')
