@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import CatalogView from '@/views/CatalogView.vue';
+import RouteDetailView from '@/views/RouteDetailView.vue';
 import LoginView from '@/views/LoginView.vue';
 import RegisterView from '@/views/RegisterView.vue';
 
@@ -13,6 +14,7 @@ export const router = createRouter({
   },
   routes: [
     { path: '/', name: 'catalog', component: CatalogView },
+    { path: '/routes/:id', name: 'route', component: RouteDetailView, props: true },
     { path: '/login', name: 'login', component: LoginView, meta: { guest: true } },
     { path: '/register', name: 'register', component: RegisterView, meta: { guest: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
