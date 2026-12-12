@@ -1,0 +1,29 @@
+import { createRouter, createWebHistory } from 'vue-router';
+import { useAuthStore } from '@/stores/auth';
+import CatalogView from '@/views/CatalogView.vue';
+import LoginView from '@/views/LoginView.vue';
+import RegisterView from '@/views/RegisterView.vue';
+
+export const router = createRouter({
+  history: createWebHistory(),
+  scrollBehavior(to, _from, saved) {
+    if (saved) return saved;
+    if (to.hash) return { el: to.hash, top: 96 };
+    return { top: 0 };
+  },
+  routes: [
+    { path: '/', name: 'catalog', component: CatalogView },
+    { path: '/login', name: 'login', component: LoginView, meta: { guest: true } },
+    { path: '/register', name: 'register', component: RegisterView, meta: { guest: true } },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
+  ],
+});
+
+router.beforeEach((to) => {
+  const auth = useAuthStore();
+  if (to.meta.author && !auth.isAuthor) {
+    return { name: 'login', query: { redirect: to.fullPath } };
+  }
+  if (to.meta.guest && auth.isAuthed) return { name: 'catalog' };
+  return true;
+});
