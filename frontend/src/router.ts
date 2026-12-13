@@ -6,6 +6,7 @@ import LoginView from '@/views/LoginView.vue';
 import RegisterView from '@/views/RegisterView.vue';
 import MyRoutesView from '@/views/MyRoutesView.vue';
 import RouteEditView from '@/views/RouteEditView.vue';
+import FavoritesView from '@/views/FavoritesView.vue';
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -17,6 +18,7 @@ export const router = createRouter({
   routes: [
     { path: '/', name: 'catalog', component: CatalogView },
     { path: '/routes/:id', name: 'route', component: RouteDetailView, props: true },
+    { path: '/favorites', name: 'favorites', component: FavoritesView, meta: { auth: true } },
     { path: '/login', name: 'login', component: LoginView, meta: { guest: true } },
     { path: '/register', name: 'register', component: RegisterView, meta: { guest: true } },
     { path: '/my', name: 'my', component: MyRoutesView, meta: { author: true } },
@@ -28,8 +30,11 @@ export const router = createRouter({
 
 router.beforeEach((to) => {
   const auth = useAuthStore();
-  if (to.meta.author && !auth.isAuthor) {
+  if ((to.meta.author || to.meta.auth) && !auth.isAuthed) {
     return { name: 'login', query: { redirect: to.fullPath } };
+  }
+  if (to.meta.author && !auth.isAuthor) {
+    return { name: 'catalog' };
   }
   if (to.meta.guest && auth.isAuthed) return { name: 'catalog' };
   return true;

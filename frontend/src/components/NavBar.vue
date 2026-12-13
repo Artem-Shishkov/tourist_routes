@@ -39,6 +39,7 @@ function logout() {
       <nav class="nav__links" :class="{ 'nav__links--open': open }">
         <router-link to="/" class="nav__link" :class="{ active: route.name === 'catalog' }" @click="open = false">Каталог</router-link>
         <router-link to="/#match" class="nav__link" @click="open = false">Подбор маршрута</router-link>
+        <router-link v-if="auth.isAuthed" to="/favorites" class="nav__link" :class="{ active: route.name === 'favorites' }" @click="open = false">Избранное</router-link>
         <router-link v-if="auth.isAuthor" to="/my" class="nav__link" :class="{ active: route.name === 'my' || route.name === 'edit' || route.name === 'new' }" @click="open = false">Мои маршруты</router-link>
         <router-link v-if="!auth.isAuthed" to="/register" class="btn btn--amber nav__cta" @click="open = false">Стать автором</router-link>
         <template v-else>
