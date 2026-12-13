@@ -1,8 +1,9 @@
 import axios from 'axios';
 
-export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api',
-});
+export const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api';
+export const API_ORIGIN = API_BASE.replace(/\/api\/?$/, '');
+
+export const api = axios.create({ baseURL: API_BASE });
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('tr_token');
@@ -22,6 +23,11 @@ api.interceptors.response.use(
     return Promise.reject(error);
   },
 );
+
+export function assetUrl(url?: string | null): string {
+  if (!url) return '';
+  return url.startsWith('http') ? url : `${API_ORIGIN}${url}`;
+}
 
 export type Role = 'tourist' | 'author';
 export type Difficulty = 'easy' | 'medium' | 'hard';
@@ -61,6 +67,8 @@ export interface RouteItem {
   author: { id: number; name: string };
   pointsCount?: number;
   points?: Point[];
+  avgRating?: number | null;
+  reviewsCount?: number;
 }
 export interface CatalogMeta {
   total: number;
@@ -92,8 +100,16 @@ export interface PointPayload {
   orderIndex: number;
   title: string;
   description: string;
+  image?: string;
   lat?: number;
   lng?: number;
+}
+export interface Review {
+  id: number;
+  rating: number;
+  text: string;
+  createdAt: string;
+  user: { id: number; name: string };
 }
 export interface AuthResponse {
   user: User;
@@ -172,5 +188,53 @@ export const RegionsApi = {
     } catch {
       return FALLBACK_REGIONS;
     }
+  },
+};
+
+export const ReviewsApi = {
+  async list(routeId: number): Promise<Review[]> {
+    return (await api.get(`/routes/${routeId}/reviews`)).data;
+  },
+  async create(routeId: number, payload: { rating: number; text: string }): Promise<Review> {
+    return (await api.post(`/routes/${routeId}/reviews`, payload)).data;
+  },
+  async update(routeId: number, reviewId: number, payload: { rating?: number; text?: string }): Promise<Review> {
+    return (await api.patch(`/routes/${routeId}/reviews/${reviewId}`, payload)).data;
+  },
+  async remove(routeId: number, reviewId: number): Promise<{ deleted: boolean }> {
+    return (await api.delete(`/routes/${routeId}/reviews/${reviewId}`)).data;
+  },
+};
+
+export const FavoritesApi = {
+  async list(): Promise<RouteItem[]> {
+    return (await api.get('/favorites')).data;
+  },
+  async ids(): Promise<number[]> {
+    return (await api.get('/favorites/ids')).data;
+  },
+  async add(routeId: number): Promise<{ added: boolean }> {
+    return (await api.post(`/favorites/${routeId}`)).data;
+  },
+  async remove(routeId: number): Promise<{ deleted: boolean }> {
+    return (await api.delete(`/favorites/${routeId}`)).data;
+  },
+};
+
+export const FilesApi = {
+  async upload(
+    file: File,
+    onProgress?: (percent: number) => void,
+  ): Promise<{ url: string; size: number; mimetype: string }> {
+    const form = new FormData();
+    form.append('file', file);
+    return (
+      await api.post('/files/image', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (e) => {
+          if (onProgress && e.total) onProgress(Math.round((e.loaded / e.total) * 100));
+        },
+      })
+    ).data;
   },
 };

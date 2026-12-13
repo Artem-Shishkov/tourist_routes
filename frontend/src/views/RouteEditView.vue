@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { RegionsApi, RoutesApi, errorMessage, type Difficulty, type Point, type Region } from '@/api';
+import ImageUpload from '@/components/ImageUpload.vue';
 import { useUiStore } from '@/stores/ui';
 
 const props = defineProps<{ id?: string }>();
@@ -16,6 +17,9 @@ const serverError = ref('');
 const errors = reactive<Record<string, string>>({});
 const dragIndex = ref<number | null>(null);
 
+const hasErrors = computed(() => Object.values(errors).some((v) => !!v));
+const errorSummary = computed(() => Object.values(errors).filter(Boolean).join('; '));
+
 const form = reactive({
   title: '',
   description: '',
@@ -23,27 +27,37 @@ const form = reactive({
   durationHours: 6,
   distanceKm: '' as string | number,
   regionId: 0,
-  coverImage: '',
+  coverImage: '' as string | undefined,
 });
 const points = ref<Point[]>([]);
 const original = ref<Point[]>([]);
 
+function clearErrors() {
+  for (const key of Object.keys(errors)) delete errors[key];
+}
+
 function validate(): boolean {
-  errors.title = form.title.trim().length >= 3 ? '' : 'Название не короче 3 символов';
-  errors.description = form.description.trim().length >= 10 ? '' : 'Описание не короче 10 символов';
-  errors.durationHours = Number(form.durationHours) >= 1 ? '' : 'Длительность минимум 1 час';
-  errors.regionId = form.regionId > 0 ? '' : 'Выберите регион';
-  errors.points = points.value.length ? '' : 'Добавьте хотя бы одну точку (для публикации)';
+  clearErrors();
+  if (form.title.trim().length < 3) errors.title = 'Название не короче 3 символов';
+  if (form.description.trim().length < 10) errors.description = 'Описание не короче 10 символов';
+  if (!(Number(form.durationHours) >= 1)) errors.durationHours = 'Длительность минимум 1 час';
+  if (!(form.regionId > 0)) errors.regionId = 'Выберите регион';
+  if (!points.value.length) errors.points = 'Добавьте хотя бы одну точку (для публикации)';
   points.value.forEach((p, i) => {
-    if (p.title.trim().length < 3) errors[`p${i}`] = 'Название точки не короче 3 символов';
-    else if (p.description.trim().length < 5) errors[`p${i}`] = 'Описание точки не короче 5 символов';
-    else delete errors[`p${i}`];
+    if (p.title.trim().length < 3) errors[`p${i}`] = `Точка ${i + 1}: название не короче 3 символов`;
+    else if (p.description.trim().length < 5) errors[`p${i}`] = `Точка ${i + 1}: описание не короче 5 символов`;
   });
-  return !errors.title && !errors.description && !errors.durationHours && !errors.regionId && !Object.keys(errors).some((k) => k.startsWith('p'));
+  const ok = !hasErrors.value;
+  if (!ok) {
+    void nextTick(() => {
+      document.querySelector('.field__err')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  }
+  return ok;
 }
 
 function addPoint() {
-  points.value.push({ id: null, orderIndex: points.value.length + 1, title: '', description: '' });
+  points.value.push({ id: null, orderIndex: points.value.length + 1, title: '', description: '', image: null });
 }
 function removePoint(i: number) {
   points.value.splice(i, 1);
@@ -69,6 +83,7 @@ function onDrop(i: number) {
 
 async function save(publishAfter = false) {
   serverError.value = '';
+  if (busy.value) return;
   if (!validate()) return;
   busy.value = true;
   const payload = {
@@ -78,7 +93,7 @@ async function save(publishAfter = false) {
     durationHours: Number(form.durationHours),
     distanceKm: form.distanceKm === '' ? undefined : Number(form.distanceKm),
     regionId: form.regionId,
-    coverImage: form.coverImage.trim() || undefined,
+    coverImage: form.coverImage || undefined,
   };
   try {
     let id = routeId.value;
@@ -88,10 +103,16 @@ async function save(publishAfter = false) {
         if (!points.value.some((p) => p.id === o.id)) await RoutesApi.removePoint(id, o.id as number);
       }
       for (const p of points.value) {
+        const body = {
+          orderIndex: p.orderIndex,
+          title: p.title.trim(),
+          description: p.description.trim(),
+          image: p.image || undefined,
+        };
         if (p.id) {
-          await RoutesApi.updatePoint(id, p.id, { orderIndex: p.orderIndex, title: p.title.trim(), description: p.description.trim() });
+          await RoutesApi.updatePoint(id, p.id, body);
         } else {
-          const created = await RoutesApi.addPoint(id, { orderIndex: p.orderIndex, title: p.title.trim(), description: p.description.trim() });
+          const created = await RoutesApi.addPoint(id, body);
           p.id = created.id;
         }
       }
@@ -105,7 +126,12 @@ async function save(publishAfter = false) {
       const created = await RoutesApi.create(payload);
       id = created.id;
       for (const p of points.value) {
-        await RoutesApi.addPoint(id, { orderIndex: p.orderIndex, title: p.title.trim(), description: p.description.trim() });
+        await RoutesApi.addPoint(id, {
+          orderIndex: p.orderIndex,
+          title: p.title.trim(),
+          description: p.description.trim(),
+          image: p.image || undefined,
+        });
       }
       if (publishAfter) await RoutesApi.publish(id);
       ui.push('success', publishAfter ? 'Маршрут создан и опубликован' : 'Маршрут создан (черновик)');
@@ -132,7 +158,7 @@ onMounted(async () => {
         durationHours: r.durationHours,
         distanceKm: r.distanceKm ?? '',
         regionId: r.region.id,
-        coverImage: r.coverImage ?? '',
+        coverImage: r.coverImage ?? undefined,
       });
       status.value = r.status;
       points.value = (r.points ?? []).map((p) => ({ ...p }));
@@ -156,7 +182,7 @@ onMounted(async () => {
     </header>
 
     <div class="edit__grid">
-      <form class="edit__form" @submit.prevent="save(false)">
+      <form class="edit__form" @submit.prevent>
         <label class="field">
           <span class="field__label">Название</span>
           <input v-model="form.title" class="input" placeholder="Например: Алтай: Телецкое озеро" />
@@ -195,15 +221,18 @@ onMounted(async () => {
             <input v-model="form.distanceKm" class="input" type="number" min="0" step="0.5" placeholder="необязательно" />
           </label>
         </div>
-        <label class="field">
-          <span class="field__label">Обложка (URL изображения)</span>
-          <input v-model="form.coverImage" class="input" placeholder="/uploads/… или https://…" />
-        </label>
+        <div class="field">
+          <span class="field__label">Обложка маршрута</span>
+          <ImageUpload v-model="form.coverImage" label="Загрузить обложку" />
+        </div>
         <p v-if="serverError" class="form-error">{{ serverError }}</p>
+        <p v-if="hasErrors" class="form-error">Исправьте поля: {{ errorSummary }}</p>
         <div class="edit__save">
-          <button class="btn btn--ghost" :disabled="busy">Сохранить черновик</button>
-          <button class="btn btn--amber" :disabled="busy" @click.prevent="save(true)">
-            {{ isEdit && status === 'published' ? 'Сохранить' : 'Сохранить и опубликовать' }}
+          <button type="button" class="btn btn--ghost" :disabled="busy" @click="save(false)">
+            {{ busy ? 'Сохраняем…' : 'Сохранить черновик' }}
+          </button>
+          <button type="button" class="btn btn--amber" :disabled="busy" @click="save(true)">
+            {{ busy ? 'Сохраняем…' : isEdit && status === 'published' ? 'Сохранить' : 'Сохранить и опубликовать' }}
           </button>
         </div>
       </form>
@@ -211,7 +240,7 @@ onMounted(async () => {
       <section class="edit__points">
         <div class="panel__head">
           <h2 class="panel__title">Точки маршрута</h2>
-          <button class="btn btn--ghost" @click="addPoint">+ Точка</button>
+          <button type="button" class="btn btn--ghost" @click="addPoint">+ Точка</button>
         </div>
         <span v-if="errors.points" class="field__err">{{ errors.points }}</span>
         <ul class="points">
@@ -227,13 +256,14 @@ onMounted(async () => {
             <div class="point__head">
               <span class="point__num">{{ p.orderIndex }}</span>
               <div class="point__tools">
-                <button class="icon-btn" aria-label="Выше" @click="move(i, -1)">↑</button>
-                <button class="icon-btn" aria-label="Ниже" @click="move(i, 1)">↓</button>
-                <button class="icon-btn icon-btn--danger" aria-label="Удалить точку" @click="removePoint(i)">×</button>
+                <button type="button" class="icon-btn" aria-label="Выше" @click="move(i, -1)">↑</button>
+                <button type="button" class="icon-btn" aria-label="Ниже" @click="move(i, 1)">↓</button>
+                <button type="button" class="icon-btn icon-btn--danger" aria-label="Удалить точку" @click="removePoint(i)">×</button>
               </div>
             </div>
             <input v-model="p.title" class="input" placeholder="Название точки" />
             <textarea v-model="p.description" class="input input--area" rows="2" placeholder="Описание точки"></textarea>
+            <ImageUpload v-model="p.image" label="Фото точки" compact />
             <span v-if="errors[`p${i}`]" class="field__err">{{ errors[`p${i}`] }}</span>
           </li>
         </ul>
