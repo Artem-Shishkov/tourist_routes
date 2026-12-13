@@ -5,6 +5,7 @@ import RouteDetailView from '@/views/RouteDetailView.vue';
 import LoginView from '@/views/LoginView.vue';
 import RegisterView from '@/views/RegisterView.vue';
 import MyRoutesView from '@/views/MyRoutesView.vue';
+import RouteEditView from '@/views/RouteEditView.vue';
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -19,6 +20,8 @@ export const router = createRouter({
     { path: '/login', name: 'login', component: LoginView, meta: { guest: true } },
     { path: '/register', name: 'register', component: RegisterView, meta: { guest: true } },
     { path: '/my', name: 'my', component: MyRoutesView, meta: { author: true } },
+    { path: '/my/new', name: 'new', component: RouteEditView, meta: { author: true } },
+    { path: '/my/:id/edit', name: 'edit', component: RouteEditView, props: true, meta: { author: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 });
