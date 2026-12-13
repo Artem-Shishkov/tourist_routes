@@ -1,5 +1,14 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsNumber, IsOptional, IsString, Max, Min, MinLength } from 'class-validator';
+import {
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 
 export class CreatePointDto {
   @Type(() => Number)
@@ -28,4 +37,9 @@ export class CreatePointDto {
   @Min(-180, { message: 'Долгота от -180 до 180' })
   @Max(180, { message: 'Долгота от -180 до 180' })
   lng?: number;
+
+  @IsOptional()
+  @IsString({ message: 'Фото точки должно быть строкой (URL)' })
+  @MaxLength(300, { message: 'URL фото не длиннее 300 символов' })
+  image?: string;
 }

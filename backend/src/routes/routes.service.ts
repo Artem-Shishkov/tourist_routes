@@ -39,6 +39,7 @@ export class RoutesService {
       status: RouteStatus.DRAFT,
       author: { id: userId },
       region: { id: dto.regionId },
+      coverImage: dto.coverImage ?? null,
     });
     return this.routesRepository.save(route);
   }
@@ -190,6 +191,7 @@ export class RoutesService {
       lat: dto.lat ?? null,
       lng: dto.lng ?? null,
       route: { id: route.id },
+      image: dto.image ?? null,
     });
     return this.pointsRepository.save(point);
   }

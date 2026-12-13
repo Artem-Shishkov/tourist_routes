@@ -41,4 +41,9 @@ export class CreateRouteDto {
   @IsInt({ message: 'regionId — целое число' })
   @Min(1, { message: 'regionId должен быть положительным' })
   regionId: number;
+
+  @IsOptional()
+  @IsString({ message: 'Обложка должна быть строкой (URL)' })
+  @MaxLength(300, { message: 'URL обложки не длиннее 300 символов' })
+  coverImage?: string;
 }
