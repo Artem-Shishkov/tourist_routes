@@ -1,0 +1,360 @@
+{
+  "info": {
+    "name": "Тропа — API (автотесты)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Проверки API: авторизация, регионы, подбор, CRUD маршрутов, отзывы, избранное."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api" },
+    { "key": "authorToken", "value": "" },
+    { "key": "touristToken", "value": "" },
+    { "key": "routeId", "value": "0" },
+    { "key": "pointId", "value": "0" },
+    { "key": "reviewId", "value": "0" },
+    { "key": "regionId", "value": "0" },
+    { "key": "regionName", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Авторизация",
+      "item": [
+        {
+          "name": "Регистрация автора (201 или 409)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/register",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"author@test.ru\",\"password\":\"123456\",\"name\":\"Артем\",\"role\":\"author\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('register: 201 или 409', () => pm.expect([201,409]).to.include(pm.response.code));"] } }]
+        },
+        {
+          "name": "Регистрация туриста (201 или 409)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/register",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"tourist@test.ru\",\"password\":\"123456\",\"name\":\"Турист\",\"role\":\"tourist\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('register: 201 или 409', () => pm.expect([201,409]).to.include(pm.response.code));"] } }]
+        },
+        {
+          "name": "Вход автора -> токен",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"author@test.ru\",\"password\":\"123456\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('login 201', () => pm.response.to.have.status(201));", "const j = pm.response.json();", "pm.test('есть accessToken', () => pm.expect(j.accessToken).to.be.a('string'));", "pm.test('роль author', () => pm.expect(j.user.role).to.eql('author'));", "pm.collectionVariables.set('authorToken', j.accessToken);"] } }]
+        },
+        {
+          "name": "Вход туриста -> токен",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"tourist@test.ru\",\"password\":\"123456\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('login 201', () => pm.response.to.have.status(201));", "const j = pm.response.json();", "pm.test('роль tourist', () => pm.expect(j.user.role).to.eql('tourist'));", "pm.collectionVariables.set('touristToken', j.accessToken);"] } }]
+        },
+        {
+          "name": "Вход с неверным паролем -> 401",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"author@test.ru\",\"password\":\"wrong\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('401', () => pm.response.to.have.status(401));", "pm.test('понятное сообщение', () => pm.expect(pm.response.json().message).to.eql('Неверная почта или пароль'));"] } }]
+        },
+        {
+          "name": "Профиль по токену",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me",
+            "header": [{ "key": "Authorization", "value": "Bearer {{authorToken}}" }]
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));", "pm.test('нет passwordHash', () => pm.expect(pm.response.json()).to.not.have.property('passwordHash'));"] } }]
+        },
+        {
+          "name": "Профиль без токена -> 401",
+          "request": { "method": "GET", "url": "{{baseUrl}}/auth/me", "header": [] },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('401', () => pm.response.to.have.status(401));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Регионы",
+      "item": [
+        {
+          "name": "Список регионов",
+          "request": { "method": "GET", "url": "{{baseUrl}}/regions", "header": [] },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));", "pm.test('не пусто', () => pm.expect(pm.response.json().length).to.be.above(0));"] } }]
+        },
+        {
+          "name": "Создать регион (автор)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/regions",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authorToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Тестовый регион {{$timestamp}}\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201', () => pm.response.to.have.status(201));", "const j = pm.response.json();", "pm.collectionVariables.set('regionId', j.id);", "pm.collectionVariables.set('regionName', j.name);"] } }]
+        },
+        {
+          "name": "Дубликат региона -> 409",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/regions",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authorToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"name\":\"{{regionName}}\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('409', () => pm.response.to.have.status(409));"] } }]
+        },
+        {
+          "name": "Регион создаёт только автор -> 403",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/regions",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{touristToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Регион от туриста\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('403', () => pm.response.to.have.status(403));"] } }]
+        },
+        {
+          "name": "Удалить тестовый регион",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/regions/{{regionId}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{authorToken}}" }]
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));", "pm.test('deleted true', () => pm.expect(pm.response.json().deleted).to.eql(true));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Подбор маршрутов",
+      "item": [
+        {
+          "name": "Каталог по умолчанию",
+          "request": { "method": "GET", "url": "{{baseUrl}}/routes", "header": [] },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));", "const j = pm.response.json();", "pm.test('есть meta', () => pm.expect(j.meta).to.have.property('total'));", "pm.test('карточка содержит рейтинг', () => pm.expect(j.data[0]).to.have.property('avgRating'));"] } }]
+        },
+        {
+          "name": "Фильтр по сложности",
+          "request": { "method": "GET", "url": "{{baseUrl}}/routes?difficulty=hard", "header": [] },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));", "pm.test('все hard', () => pm.response.json().data.forEach(r => pm.expect(r.difficulty).to.eql('hard')));"] } }]
+        },
+        {
+          "name": "Неверный диапазон -> 400",
+          "request": { "method": "GET", "url": "{{baseUrl}}/routes?durationFrom=50&durationTo=10", "header": [] },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400', () => pm.response.to.have.status(400));"] } }]
+        },
+        {
+          "name": "limit больше 50 -> 400",
+          "request": { "method": "GET", "url": "{{baseUrl}}/routes?limit=100", "header": [] },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400', () => pm.response.to.have.status(400));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Маршруты: CRUD и статусы",
+      "item": [
+        {
+          "name": "Создать маршрут (автор)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/routes",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authorToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"title\":\"Postman: тестовый маршрут\",\"description\":\"Маршрут для прогона коллекции Postman\",\"difficulty\":\"medium\",\"durationHours\":10,\"regionId\":1}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201', () => pm.response.to.have.status(201));", "const j = pm.response.json();", "pm.test('статус draft', () => pm.expect(j.status).to.eql('draft'));", "pm.collectionVariables.set('routeId', j.id);"] } }]
+        },
+        {
+          "name": "Турист не создаёт маршруты -> 403",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/routes",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{touristToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"title\":\"Чужой\",\"description\":\"Попытка туриста\",\"difficulty\":\"easy\",\"durationHours\":5,\"regionId\":1}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('403', () => pm.response.to.have.status(403));"] } }]
+        },
+        {
+          "name": "Публикация без точек -> 400",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/routes/{{routeId}}/publish",
+            "header": [{ "key": "Authorization", "value": "Bearer {{authorToken}}" }]
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400', () => pm.response.to.have.status(400));"] } }]
+        },
+        {
+          "name": "Добавить точку",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/routes/{{routeId}}/points",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authorToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"orderIndex\":1,\"title\":\"Старт\",\"description\":\"Начало тестового маршрута\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('pointId', pm.response.json().id);"] } }]
+        },
+        {
+          "name": "Опубликовать маршрут",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/routes/{{routeId}}/publish",
+            "header": [{ "key": "Authorization", "value": "Bearer {{authorToken}}" }]
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201', () => pm.response.to.have.status(201));", "pm.test('published', () => pm.expect(pm.response.json().status).to.eql('published'));"] } }]
+        },
+        {
+          "name": "Публичный просмотр с точками",
+          "request": { "method": "GET", "url": "{{baseUrl}}/routes/{{routeId}}", "header": [] },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));", "const j = pm.response.json();", "pm.test('точки есть', () => pm.expect(j.points.length).to.be.above(0));", "pm.test('author без хеша', () => pm.expect(j.author).to.not.have.property('passwordHash'));"] } }]
+        },
+        {
+          "name": "Турист не правит чужой маршрут -> 403",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/routes/{{routeId}}",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{touristToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"title\":\"Взлом\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('403', () => pm.response.to.have.status(403));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Отзывы и избранное",
+      "item": [
+        {
+          "name": "Отзыв туриста",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/routes/{{routeId}}/reviews",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{touristToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"rating\":5,\"text\":\"Отзыв из коллекции Postman\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('reviewId', pm.response.json().id);"] } }]
+        },
+        {
+          "name": "Повторный отзыв -> 409",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/routes/{{routeId}}/reviews",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{touristToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"rating\":4,\"text\":\"Ещё один отзыв не пройдёт\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('409', () => pm.response.to.have.status(409));"] } }]
+        },
+        {
+          "name": "Список отзывов + рейтинг в каталоге",
+          "request": { "method": "GET", "url": "{{baseUrl}}/routes/{{routeId}}/reviews", "header": [] },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));", "pm.test('отзыв есть', () => pm.expect(pm.response.json().length).to.be.above(0));"] } }]
+        },
+        {
+          "name": "В избранное",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/favorites/{{routeId}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{touristToken}}" }]
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201', () => pm.response.to.have.status(201));"] } }]
+        },
+        {
+          "name": "Дубликат избранного -> 409",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/favorites/{{routeId}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{touristToken}}" }]
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('409', () => pm.response.to.have.status(409));"] } }]
+        },
+        {
+          "name": "ids избранного содержит маршрут",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/favorites/ids",
+            "header": [{ "key": "Authorization", "value": "Bearer {{touristToken}}" }]
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));", "const id = Number(pm.collectionVariables.get('routeId'));", "pm.test('содержит routeId', () => pm.expect(pm.response.json()).to.include(id));"] } }]
+        },
+        {
+          "name": "Убрать из избранного",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/favorites/{{routeId}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{touristToken}}" }]
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Повторное удаление -> 404",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/favorites/{{routeId}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{touristToken}}" }]
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('404', () => pm.response.to.have.status(404));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Удаление",
+      "item": [
+        {
+          "name": "Удалить точку",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/routes/{{routeId}}/points/{{pointId}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{authorToken}}" }]
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Удалить маршрут",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/routes/{{routeId}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{authorToken}}" }]
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Маршрут удалён -> 404",
+          "request": { "method": "GET", "url": "{{baseUrl}}/routes/{{routeId}}", "header": [] },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('404', () => pm.response.to.have.status(404));"] } }]
+        }
+      ]
+    }
+  ]
+}
