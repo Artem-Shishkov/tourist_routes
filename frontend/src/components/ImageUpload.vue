@@ -7,7 +7,7 @@ const props = withDefaults(
   defineProps<{ modelValue?: string | null; label?: string; compact?: boolean }>(),
   { label: 'Изображение', compact: false },
 );
-const emit = defineEmits<{ (e: 'update:modelValue', v: string | undefined): void }>();
+const emit = defineEmits<{ (e: 'update:modelValue', v: string | null): void }>();
 const ui = useUiStore();
 const input = ref<HTMLInputElement | null>(null);
 const busy = ref(false);
@@ -47,7 +47,7 @@ async function onFile(e: Event) {
 }
 
 function clear() {
-  emit('update:modelValue', undefined);
+  emit('update:modelValue', null);
 }
 </script>
 
@@ -65,10 +65,10 @@ function clear() {
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
-      <span>{{ busy ? `Загрузка… ${percent}%` : label }}</span>
+      <span>{{ busy ? 'Загрузка… ' + percent + '%' : label }}</span>
       <small>JPEG, PNG или WebP · до 5 МБ</small>
     </button>
-    <div v-if="busy" class="upload__bar"><span :style="{ width: `${percent}%` }"></span></div>
+    <div v-if="busy" class="upload__bar"><span :style="{ width: percent + '%' }"></span></div>
   </div>
 </template>
 

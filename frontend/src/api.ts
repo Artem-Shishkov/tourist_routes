@@ -92,17 +92,17 @@ export interface RoutePayload {
   description: string;
   difficulty: Difficulty;
   durationHours: number;
-  distanceKm?: number;
+  distanceKm?: number | null;
   regionId: number;
-  coverImage?: string;
+  coverImage?: string | null;
 }
 export interface PointPayload {
   orderIndex: number;
   title: string;
   description: string;
-  image?: string;
-  lat?: number;
-  lng?: number;
+  image?: string | null;
+  lat?: number | null;
+  lng?: number | null;
 }
 export interface Review {
   id: number;

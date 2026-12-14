@@ -27,7 +27,7 @@ const form = reactive({
   durationHours: 6,
   distanceKm: '' as string | number,
   regionId: 0,
-  coverImage: '' as string | undefined,
+  coverImage: null as string | null,
 });
 const points = ref<Point[]>([]);
 const original = ref<Point[]>([]);
@@ -91,9 +91,9 @@ async function save(publishAfter = false) {
     description: form.description.trim(),
     difficulty: form.difficulty,
     durationHours: Number(form.durationHours),
-    distanceKm: form.distanceKm === '' ? undefined : Number(form.distanceKm),
+    distanceKm: form.distanceKm === '' ? null : Number(form.distanceKm),
     regionId: form.regionId,
-    coverImage: form.coverImage || undefined,
+    coverImage: form.coverImage ?? null,
   };
   try {
     let id = routeId.value;
@@ -107,7 +107,7 @@ async function save(publishAfter = false) {
           orderIndex: p.orderIndex,
           title: p.title.trim(),
           description: p.description.trim(),
-          image: p.image || undefined,
+          image: p.image ?? null,
         };
         if (p.id) {
           await RoutesApi.updatePoint(id, p.id, body);
@@ -130,7 +130,7 @@ async function save(publishAfter = false) {
           orderIndex: p.orderIndex,
           title: p.title.trim(),
           description: p.description.trim(),
-          image: p.image || undefined,
+          image: p.image ?? null,
         });
       }
       if (publishAfter) await RoutesApi.publish(id);
@@ -158,7 +158,7 @@ onMounted(async () => {
         durationHours: r.durationHours,
         distanceKm: r.distanceKm ?? '',
         regionId: r.region.id,
-        coverImage: r.coverImage ?? undefined,
+        coverImage: r.coverImage ?? null,
       });
       status.value = r.status;
       points.value = (r.points ?? []).map((p) => ({ ...p }));
@@ -246,7 +246,7 @@ onMounted(async () => {
         <ul class="points">
           <li
             v-for="(p, i) in points"
-            :key="p.id ?? `new-${i}`"
+            :key="p.id ?? 'new-' + i"
             class="point"
             draggable="true"
             @dragstart="dragIndex = i"
@@ -264,7 +264,7 @@ onMounted(async () => {
             <input v-model="p.title" class="input" placeholder="Название точки" />
             <textarea v-model="p.description" class="input input--area" rows="2" placeholder="Описание точки"></textarea>
             <ImageUpload v-model="p.image" label="Фото точки" compact />
-            <span v-if="errors[`p${i}`]" class="field__err">{{ errors[`p${i}`] }}</span>
+            <span v-if="errors['p' + i]" class="field__err">{{ errors['p' + i] }}</span>
           </li>
         </ul>
         <p v-if="!points.length" class="muted">Точек пока нет. Добавьте первую — без точек маршрут нельзя опубликовать.</p>
