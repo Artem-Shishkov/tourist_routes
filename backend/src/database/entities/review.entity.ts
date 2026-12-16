@@ -11,7 +11,8 @@ import { Route } from './route.entity.js';
 import { User } from './user.entity.js';
 
 @Entity('reviews')
-@Check('rating_range', 'rating >= 1 AND rating <= 5')
+@Check('reviews_rating_check', 'rating BETWEEN 1 AND 5')
+@Check('reviews_text_check', 'char_length(text) >= 10')
 export class Review {
   @PrimaryGeneratedColumn()
   id: number;

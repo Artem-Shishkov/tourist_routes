@@ -6,6 +6,7 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
+  Check
 } from 'typeorm';
 import { Difficulty } from '../enums/difficulty.enum.js';
 import { RouteStatus } from '../enums/route-status.enum.js';
@@ -13,6 +14,11 @@ import { User } from './user.entity.js';
 import { Region } from './region.entity.js';
 
 @Entity('routes')
+@Check('routes_distance_check', 'distance_km IS NULL OR distance_km >= 0')
+@Check('routes_dates_check', 'created_at <= updated_at')
+@Check('routes_status_check', "status IN ('draft','published')")
+@Check('routes_difficulty_check', "difficulty IN ('easy','medium','hard')")
+@Check('routes_title_check', 'char_length(title) >= 3')
 export class Route {
   @PrimaryGeneratedColumn()
   id: number;

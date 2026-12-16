@@ -3,10 +3,13 @@ import {
   CreateDateColumn,
   Entity,
   PrimaryGeneratedColumn,
+  Check
 } from 'typeorm';
 import { UserRole } from '../enums/user-role.enum.js';
 
 @Entity('users')
+@Check('users_role_check', "role IN ('tourist','author')")
+@Check('users_name_check', 'char_length(name) >= 2')
 export class User {
   @PrimaryGeneratedColumn()
   id: number;
